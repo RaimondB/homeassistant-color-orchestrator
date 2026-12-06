@@ -1,0 +1,29 @@
+[project]
+name = "homeassistant-color-orchestrator"
+version = "0.0.0"
+description = "Home Assistant custom integration: daylight colour, lux-driven brightness, patterns and native lamp programs for any colour lamp"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "ASYNC", "RUF"]
+ignore = [
+  "S101",   # assert is fine in tests
+  "S311",   # random is for colour patterns, not security
+  "RUF012", # HA entity _attr_* class attrs are conventionally plain lists
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+addopts = "-q"

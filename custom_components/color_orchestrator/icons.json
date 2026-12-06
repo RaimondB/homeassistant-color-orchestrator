@@ -1,0 +1,55 @@
+{
+  "entity": {
+    "select": {
+      "mode": {
+        "default": "mdi:palette",
+        "state": {
+          "daylight": "mdi:weather-sunset",
+          "christmas": "mdi:pine-tree",
+          "disco": "mdi:disco-ball",
+          "rainbow": "mdi:looks",
+          "fireplace": "mdi:fireplace",
+          "storm": "mdi:weather-lightning",
+          "aurora": "mdi:creation",
+          "police": "mdi:car-emergency"
+        }
+      }
+    },
+    "switch": {
+      "auto": {
+        "default": "mdi:refresh-auto",
+        "state": {
+          "off": "mdi:hand-back-right"
+        }
+      }
+    },
+    "number": {
+      "white_level": {
+        "default": "mdi:lightbulb-on-outline"
+      },
+      "min_brightness": {
+        "default": "mdi:brightness-4"
+      },
+      "max_brightness": {
+        "default": "mdi:brightness-7"
+      },
+      "lux_dark": {
+        "default": "mdi:weather-night"
+      },
+      "lux_bright": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "speed": {
+        "default": "mdi:speedometer"
+      }
+    },
+    "sensor": {
+      "color_temperature": {
+        "default": "mdi:thermometer-lines"
+      },
+      "daylight_brightness": {
+        "default": "mdi:brightness-auto"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "Color Orchestrator",
+  "render_readme": true,
+  "homeassistant": "2025.12.0",
+  "zip_release": true,
+  "filename": "color_orchestrator.zip"
+}

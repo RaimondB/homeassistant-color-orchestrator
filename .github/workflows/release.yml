@@ -1,0 +1,70 @@
+# HA-idiomatic release: conventional commits -> release-please opens/maintains
+# a release PR; merging it tags a GitHub Release and bumps the versions in
+# manifest.json and pyproject.toml.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: write        # approve the release PR's parked checks
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # The Marketplace installs the color_orchestrator.zip release asset (hacs.json
+      # zip_release), which GitHub counts in the asset's download_count.
+      # release-please creates the release as a draft, with its tag
+      # (force-tag-creation), so it is published only once the zip is
+      # attached: the Marketplace never sees a release without it.
+      - uses: actions/checkout@v7
+        if: ${{ steps.release.outputs.release_created }}
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+      - name: Attach color_orchestrator.zip and publish the release
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          ZIP: ${{ runner.temp }}/color_orchestrator.zip
+        run: |
+          python3 scripts/build_release_zip.py "$TAG" "$ZIP"
+          gh release upload "$TAG" "$ZIP" --clobber
+          gh release edit "$TAG" --draft=false --latest
+
+      # release-please pushes the release PR as github-actions[bot]. GitHub
+      # parks the pull_request runs of such a push as "action_required" until
+      # someone approves them, so the PR never gets its required checks
+      # (checks from dispatched runs don't count for the PR). Approve them
+      # here. Runs appear with some delay, so keep approving for ~2 minutes.
+      - name: Approve the release PR's parked checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: release-please--branches--main--components--${{ github.event.repository.name }}
+        run: |
+          sha=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open \
+            --json headRefOid --jq '.[0].headRefOid // empty')
+          if [ -z "$sha" ]; then
+            echo "No open release PR; nothing to approve."
+            exit 0
+          fi
+          for _ in $(seq 1 12); do
+            for id in $(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request" \
+                --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id'); do
+              echo "Approving run $id"
+              gh api -X POST "repos/$REPO/actions/runs/$id/approve" --silent
+            done
+            sleep 10
+          done

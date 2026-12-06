@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Color Orchestrator</title>
+  <!-- Left half: daylight, warm sunset to cool noon white. Right half: colour wheel. -->
+  <defs>
+    <linearGradient id="day" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff7a1a"/>
+      <stop offset="0.5" stop-color="#ffc46b"/>
+      <stop offset="1" stop-color="#f4f8ff"/>
+    </linearGradient>
+    <clipPath id="left"><rect x="0" y="0" width="256" height="512"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="248" fill="#1d2330"/>
+  <circle cx="256" cy="256" r="210" fill="url(#day)" clip-path="url(#left)"/>
+  <g>
+    <path d="M256 256 L256 46 A210 210 0 0 1 404.5 107.5 Z" fill="#ff3b3b"/>
+    <path d="M256 256 L404.5 107.5 A210 210 0 0 1 466 256 Z" fill="#ffd23b"/>
+    <path d="M256 256 L466 256 A210 210 0 0 1 404.5 404.5 Z" fill="#2fcf5a"/>
+    <path d="M256 256 L404.5 404.5 A210 210 0 0 1 256 466 Z" fill="#2f7bff"/>
+  </g>
+  <!-- centre: the conductor point all colours come from -->
+  <circle cx="256" cy="256" r="70" fill="#1d2330"/>
+  <circle cx="256" cy="256" r="38" fill="#ffffff"/>
+</svg>

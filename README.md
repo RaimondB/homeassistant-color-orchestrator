@@ -1,0 +1,149 @@
+# Color Orchestrator
+
+[![Validate](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/validate.yml/badge.svg)](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/validate.yml)
+[![CI](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/ci.yml)
+
+Home Assistant integration that gives a group of lamps their colour: following
+**daylight** through the day, as a **pattern** (Christmas, disco, rainbow), or
+by starting a lamp's own **built-in programs**. It works with any colour lamp:
+RGBW strips, RGB and Hue-style lamps, and white-only lamps with a colour
+temperature range.
+
+It is the Home Assistant successor of the
+[daylight-rgbw](https://github.com/RaimondB/node-red-contrib-daylight-rgbw)
+Node-RED nodes.
+
+## Features
+
+- **Daylight colour**: the sun's height sets the colour temperature: warm at
+  sunrise and sunset (1000 K by default), cool with the sun overhead (6000 K).
+  It uses Home Assistant's own location.
+- **Brightness that supplements daylight** (optional, with a lux sensor): full
+  brightness when the room is dark, dimmer as daylight gets stronger, so the
+  lamp can serve as a light during the day. The lux reading is smoothed to
+  dampen the lamp's own light on the sensor; pick a sensor the lamps don't
+  shine on.
+- **Patterns**: Christmas (red, green, warm white, gold), disco (random
+  colours with a white flash), rainbow.
+- **Built-in programs**: lamps that run animations themselves get those as
+  modes. The Fibaro RGBW controller (FGRGBWM-441) offers fireplace, storm,
+  rainbow, aurora and police. A built-in program runs on the device, so it
+  sends nothing over Z-Wave per step. Rainbow uses the built-in program where
+  a lamp has one and the software pattern on the others.
+- **Any colour lamp**:
+  - RGBW lamps get explicit channels, with an adjustable **white level** on W.
+  - Lamps with a colour temperature range get Kelvin when the value is in
+    their range, and the equivalent colour when it isn't (1000 K deep orange
+    on a lamp whose white stops at 2000 K).
+  - White-only lamps get the nearest Kelvin.
+- **Polite to your network**: daylight only sends when the colour or
+  brightness changes noticeably (100 K or 3 %), at most every 5 minutes per
+  lamp. Patterns step at most once a second.
+- **Never switches lamps on or off**: it sets colour on lamps that are on, and
+  a lamp that turns on gets its colour immediately.
+
+## Entities per zone
+
+A zone is a group of lamps with one mode. For a zone named *Ledstrip*:
+
+| Entity | What it does |
+|---|---|
+| `select.ledstrip_mode` | Daylight, Christmas, Disco, Rainbow, plus built-in programs the lamps support |
+| `switch.ledstrip_automatic` | **On = Auto**: the zone sets the colour. **Off = Manual**: it leaves the lamps alone |
+| `number.ledstrip_white_level` | White channel level for RGBW lamps (default 45 %) |
+| `number.ledstrip_pattern_speed` | Pattern speed, 0.25x to 4x |
+| `number.ledstrip_minimum_brightness`, `number.ledstrip_maximum_brightness` | Brightness range (with a lux sensor) |
+| `number.ledstrip_lux_for_maximum_brightness`, `number.ledstrip_lux_for_minimum_brightness` | Lux at which brightness is at its maximum or minimum (with a lux sensor) |
+| `sensor.ledstrip_daylight_colour_temperature` | The colour temperature daylight asks for now |
+| `sensor.ledstrip_daylight_brightness` | The brightness the room's lux asks for now (with a lux sensor) |
+
+**Auto and Manual**: when someone changes a lamp's colour or brightness by
+hand (dashboard, app, voice), the zone switches to Manual and stops
+overriding it. Switching the lamp off and on again returns the zone to Auto.
+You can also flip `switch.<zone>_automatic` on a dashboard.
+
+Home Assistant 2026.12 and newer put the device's area in front of new
+entity IDs, for example `select.living_room_ledstrip_mode`.
+
+## Installation
+
+Requires Home Assistant 2025.12.0 or newer (see
+[Supported Home Assistant versions](#supported-home-assistant-versions)).
+
+[![Open this repository in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RaimondB&repository=homeassistant-color-orchestrator&category=integration)
+
+> **Not in the default catalog yet.** Until it is listed, search won't find
+> **Color Orchestrator**: use [Custom repository](#custom-repository) below.
+
+### Marketplace (Home Assistant 2026.11 and newer, recommended)
+
+1. Open **Settings → Marketplace** and search for **Color Orchestrator**, or
+   select the button above to open this repository in the Marketplace.
+2. Download **Color Orchestrator** and restart Home Assistant.
+
+New versions show up under **Settings → Updates**. Already installed it with
+HACS? There's nothing to do: Home Assistant moves it into the Marketplace the
+first time it starts on 2026.11.
+
+### HACS (Home Assistant 2026.10 and older)
+
+1. Open HACS and search for **Color Orchestrator**, or select the button
+   above to open this repository in HACS.
+2. Download **Color Orchestrator** and restart Home Assistant.
+
+### Custom repository
+
+If Color Orchestrator does not appear in search:
+
+1. Add `https://github.com/RaimondB/homeassistant-color-orchestrator` as a
+   custom repository of type **Integration**:
+   - **Marketplace**: add it as a custom repository from the Marketplace
+     menu. The Marketplace asks you to connect GitHub once for this; browsing
+     and installing from the catalog don't need it.
+   - **HACS**: open the menu (⋮), choose **Custom repositories**, and add the
+     URL with category **Integration**.
+2. Download **Color Orchestrator** and restart Home Assistant.
+
+### Manual
+
+Download `color_orchestrator.zip` from the
+[latest release](https://github.com/RaimondB/homeassistant-color-orchestrator/releases/latest),
+extract it into `<config>/custom_components/color_orchestrator/`, and restart
+Home Assistant. Manual installs don't get update notifications.
+
+### Set up
+
+1. Go to **Settings → Devices & services → Helpers → Create helper → Color
+   Orchestrator** (or **Add integration → Color Orchestrator**).
+2. Name the zone, choose its lamps, optionally a lux sensor, and the colour
+   temperature range for sunrise/sunset and noon.
+3. The zone starts in **Daylight** mode and **Auto**. Change lamps, lux sensor
+   or range later with **Configure**.
+
+## Coming from the daylight-rgbw Node-RED nodes
+
+| Node-RED | Color Orchestrator |
+|---|---|
+| `daylight-rgbw` with latitude/longitude | Daylight mode, using Home Assistant's location |
+| min/max colour temperature | the zone's colour temperature range (same 1000 / 6000 K defaults) |
+| white level (input or `white-level` topic) | `number.<zone>_white_level` |
+| `color-temp` topic | not needed: pick a mode, or switch the zone to Manual |
+| `item-switch` ON/OFF gating | automatic: only lamps that are on get colour, and a lamp that turns on gets it at once |
+| four channel outputs (R, G, B, W dimmers) | one `rgbw_color` command to the RGBW light: a quarter of the traffic |
+| `animate-rgbw` disco / rainbow | Disco / Rainbow modes (rainbow at one step a second instead of every 100 ms) |
+| Kelvin or mired output | not needed: each lamp gets what it supports |
+
+## Supported Home Assistant versions
+
+Requires **Home Assistant 2025.12.0 or newer**.
+
+Home Assistant only supports its latest release, so this integration
+supports the Home Assistant releases from about the **last 12 months**. The
+minimum is raised in a deliberate batch about twice a year, and every raise
+is released as a new **major version**. CI tests the minimum and the latest
+release on every pull request. Details:
+[CONTRIBUTING.md](CONTRIBUTING.md#3-platform-support-policy).
+
+## License
+
+MIT

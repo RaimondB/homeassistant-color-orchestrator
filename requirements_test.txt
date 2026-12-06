@@ -1,0 +1,15 @@
+# Floor test environment: the oldest Home Assistant this integration
+# supports (hacs.json "homeassistant"). CI's "test (3.13)" leg installs
+# exactly this file and scripts/ci uses it locally (needs Python >= 3.13);
+# "test (3.14)" floats to the latest HA (see .github/workflows/ci.yml and
+# docs/CI.md). Dependabot ignores these floor pins. Policy for raising the
+# floor: CONTRIBUTING.md.
+#
+# phacc 0.13.298 pins Home Assistant 2025.12.0. Pin phacc only: it pins an
+# exact HA (and thus cryptography/aiohttp/pytest); duplicate constraints
+# make pip backtrack.
+pytest-homeassistant-custom-component==0.13.298
+# HA 2025.12.0 pins aiodns 3.5.0 but not pycares; pycares 5 removed
+# ares_query_a_result, so aiohttp fails to import. HA's own image shipped 4.x.
+pycares<5
+ruff

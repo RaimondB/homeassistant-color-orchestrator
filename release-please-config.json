@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "homeassistant-color-orchestrator",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "custom_components/color_orchestrator/manifest.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "toml",
+          "path": "pyproject.toml",
+          "jsonpath": "$.project.version"
+        }
+      ],
+      "draft": true,
+      "force-tag-creation": true
+    }
+  }
+}

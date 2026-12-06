@@ -1,0 +1,97 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "New colour zone",
+        "description": "A zone gives a group of lamps a colour: following daylight, a pattern, or a lamp's own programs.",
+        "data": {
+          "name": "Name",
+          "lights": "Lamps",
+          "lux_sensor": "Lux sensor (optional)",
+          "min_kelvin": "Colour temperature at sunrise and sunset",
+          "max_kelvin": "Colour temperature with the sun overhead"
+        },
+        "data_description": {
+          "name": "Shown as the device name, for example Ledstrip.",
+          "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+        }
+      }
+    },
+    "error": {
+      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
+      "no_lights": "Choose at least one lamp."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Colour zone",
+        "data": {
+          "lights": "Lamps",
+          "lux_sensor": "Lux sensor (optional)",
+          "min_kelvin": "Colour temperature at sunrise and sunset",
+          "max_kelvin": "Colour temperature with the sun overhead"
+        },
+        "data_description": {
+          "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+        }
+      }
+    },
+    "error": {
+      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
+      "no_lights": "Choose at least one lamp."
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "daylight": "Daylight",
+          "christmas": "Christmas",
+          "disco": "Disco",
+          "rainbow": "Rainbow",
+          "fireplace": "Fireplace",
+          "storm": "Storm",
+          "aurora": "Aurora",
+          "police": "Police"
+        }
+      }
+    },
+    "switch": {
+      "auto": {
+        "name": "Automatic"
+      }
+    },
+    "number": {
+      "white_level": {
+        "name": "White level"
+      },
+      "min_brightness": {
+        "name": "Minimum brightness"
+      },
+      "max_brightness": {
+        "name": "Maximum brightness"
+      },
+      "lux_dark": {
+        "name": "Lux for maximum brightness"
+      },
+      "lux_bright": {
+        "name": "Lux for minimum brightness"
+      },
+      "speed": {
+        "name": "Pattern speed"
+      }
+    },
+    "sensor": {
+      "color_temperature": {
+        "name": "Daylight colour temperature"
+      },
+      "daylight_brightness": {
+        "name": "Daylight brightness"
+      }
+    }
+  }
+}
