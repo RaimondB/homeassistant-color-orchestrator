@@ -1,6 +1,6 @@
 [project]
 name = "homeassistant-color-orchestrator"
-version = "0.0.0"
+version = "1.0.0"
 description = "Home Assistant custom integration: daylight colour, lux-driven brightness, patterns and native lamp programs for any colour lamp"
 readme = "README.md"
 license = { text = "MIT" }
