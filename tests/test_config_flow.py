@@ -9,6 +9,9 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import config_validation as cv
 
 from custom_components.color_orchestrator.const import (
+    CONF_CALIBRATION,
+    CONF_KELVIN_OFFSET,
+    CONF_LAMP,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
     CONF_MAX_KELVIN,
@@ -82,6 +85,10 @@ async def test_options_change_lamps_and_drop_lux(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "zone"}
+    )
     assert result["type"] is FlowResultType.FORM
     _serializable(result)
     result = await hass.config_entries.options.async_configure(
@@ -99,4 +106,66 @@ async def test_options_change_lamps_and_drop_lux(hass: HomeAssistant) -> None:
         CONF_MIN_KELVIN: 1500,
         CONF_MAX_KELVIN: 5500,
     }
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _zone_entry(hass: HomeAssistant, lights: list[str]):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**_INPUT, CONF_LIGHTS: lights}
+    )
+    await hass.async_block_till_done()
+    return result["result"]
+
+
+async def _calibrate(hass: HomeAssistant, entry, lamp: str, offset: int):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "lamp"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    _serializable(result)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_LAMP: lamp}
+    )
+    assert result["step_id"] == "calibrate"
+    _serializable(result)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_KELVIN_OFFSET: offset}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+
+async def test_lamp_calibration_set_kept_and_removed(hass: HomeAssistant) -> None:
+    entry = await _zone_entry(hass, ["light.strip", "light.hue_go"])
+    await _calibrate(hass, entry, "light.hue_go", 600)
+    assert entry.options[CONF_CALIBRATION] == {
+        "light.hue_go": {CONF_KELVIN_OFFSET: 600}
+    }
+    assert entry.options[CONF_LIGHTS] == ["light.strip", "light.hue_go"]
+
+    # Editing the zone keeps the calibration of a lamp that stays...
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "zone"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_LIGHTS: ["light.strip", "light.hue_go"],
+            CONF_MIN_KELVIN: 1000,
+            CONF_MAX_KELVIN: 6000,
+        },
+    )
+    await hass.async_block_till_done()
+    assert entry.options[CONF_CALIBRATION] == {
+        "light.hue_go": {CONF_KELVIN_OFFSET: 600}
+    }
+
+    # ...and 0 removes it.
+    await _calibrate(hass, entry, "light.hue_go", 0)
+    assert CONF_CALIBRATION not in entry.options
     await hass.config_entries.async_unload(entry.entry_id)

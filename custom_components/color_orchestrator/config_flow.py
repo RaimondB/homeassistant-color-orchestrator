@@ -22,6 +22,9 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_CALIBRATION,
+    CONF_KELVIN_OFFSET,
+    CONF_LAMP,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
     CONF_MAX_KELVIN,
@@ -81,6 +84,17 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+_KELVIN_OFFSET = NumberSelector(
+    NumberSelectorConfig(
+        min=-2000,
+        max=3000,
+        step=50,
+        unit_of_measurement="K",
+        mode=NumberSelectorMode.BOX,
+    )
+)
+
+
 def _zone_options(user_input: dict[str, Any]) -> dict[str, Any]:
     return {
         CONF_LIGHTS: list(user_input[CONF_LIGHTS]),
@@ -120,24 +134,90 @@ class ColorOrchestratorConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ColorOrchestratorOptionsFlow(OptionsFlow):
-    """Change a zone's lamps, lux sensor or colour-temperature range."""
+    """Change a zone's settings, or calibrate one of its lamps."""
 
     def __init__(self, entry: ConfigEntry) -> None:
         # Own attribute: when the framework sets self.config_entry varies by
         # HA version (see the ha-integration-dev skill).
         self._entry = entry
+        self._lamp: str | None = None
+
+    @property
+    def _current(self) -> dict[str, Any]:
+        return {**self._entry.data, **self._entry.options}
 
     async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["zone", "lamp"])
+
+    async def async_step_zone(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _validate(user_input)
             if not errors:
-                return self.async_create_entry(data=_zone_options(user_input))
-        values = user_input or {**self._entry.data, **self._entry.options}
+                options = _zone_options(user_input)
+                # Keep calibrations of lamps still in the zone.
+                calibration = {
+                    lamp: values
+                    for lamp, values in (
+                        self._current.get(CONF_CALIBRATION) or {}
+                    ).items()
+                    if lamp in options[CONF_LIGHTS]
+                }
+                if calibration:
+                    options[CONF_CALIBRATION] = calibration
+                return self.async_create_entry(data=options)
         return self.async_show_form(
-            step_id="init",
-            data_schema=_zone_schema(values, with_name=False),
+            step_id="zone",
+            data_schema=_zone_schema(user_input or self._current, with_name=False),
             errors=errors,
+        )
+
+    async def async_step_lamp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick the lamp to calibrate."""
+        lights = list(self._current.get(CONF_LIGHTS) or [])
+        if user_input is not None:
+            self._lamp = user_input[CONF_LAMP]
+            return await self.async_step_calibrate()
+        return self.async_show_form(
+            step_id="lamp",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_LAMP): EntitySelector(
+                        EntitySelectorConfig(domain="light", include_entities=lights)
+                    )
+                }
+            ),
+        )
+
+    async def async_step_calibrate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Set the lamp's Kelvin offset."""
+        assert self._lamp is not None
+        current = self._current
+        calibration = dict(current.get(CONF_CALIBRATION) or {})
+        if user_input is not None:
+            offset = int(user_input[CONF_KELVIN_OFFSET])
+            if offset:
+                calibration[self._lamp] = {CONF_KELVIN_OFFSET: offset}
+            else:
+                calibration.pop(self._lamp, None)
+            options = {k: v for k, v in current.items() if k not in (CONF_CALIBRATION,)}
+            options.pop("name", None)
+            if calibration:
+                options[CONF_CALIBRATION] = calibration
+            return self.async_create_entry(data=options)
+        offset = (calibration.get(self._lamp) or {}).get(CONF_KELVIN_OFFSET, 0)
+        return self.async_show_form(
+            step_id="calibrate",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_KELVIN_OFFSET, default=offset): _KELVIN_OFFSET}
+            ),
+            description_placeholders={"lamp": self._lamp},
         )

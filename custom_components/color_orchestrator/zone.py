@@ -16,6 +16,7 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -41,6 +42,8 @@ from homeassistant.util import dt as dt_util
 from .color import ColorIntent, lux_brightness, sun_kelvin
 from .const import (
     BRIGHTNESS_DEADBAND,
+    CONF_CALIBRATION,
+    CONF_KELVIN_OFFSET,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
     CONF_MAX_KELVIN,
@@ -108,6 +111,13 @@ class Zone:
         self.lux_sensor: str | None = config.get(CONF_LUX_SENSOR) or None
         self.min_kelvin = float(config.get(CONF_MIN_KELVIN, DEFAULT_MIN_KELVIN))
         self.max_kelvin = float(config.get(CONF_MAX_KELVIN, DEFAULT_MAX_KELVIN))
+        # Per-lamp Kelvin offset: a colour lamp without a white channel shows
+        # warm white redder than an RGBW lamp, whose white LEDs soften it.
+        self.kelvin_offsets: dict[str, float] = {
+            light: float(values.get(CONF_KELVIN_OFFSET, 0))
+            for light, values in (config.get(CONF_CALIBRATION) or {}).items()
+            if values.get(CONF_KELVIN_OFFSET)
+        }
 
         self.mode: str = MODE_DAYLIGHT
         self.auto: bool = True
@@ -310,7 +320,10 @@ class Zone:
             sent_at, sent = previous
             if now - sent_at < DAYLIGHT_MIN_SEND_S or not _differs(sent, intent):
                 return
-        data = build_turn_on(intent, state.attributes)
+        lamp_intent = intent
+        if intent.kelvin is not None and (offset := self.kelvin_offsets.get(light)):
+            lamp_intent = replace(intent, kelvin=intent.kelvin + offset)
+        data = build_turn_on(lamp_intent, state.attributes)
         if not data:
             return
         await self.hass.services.async_call(

@@ -27,6 +27,13 @@
     "step": {
       "init": {
         "title": "Colour zone",
+        "menu_options": {
+          "zone": "Zone: lamps, lux sensor and colour temperature range",
+          "lamp": "Lamp calibration"
+        }
+      },
+      "zone": {
+        "title": "Colour zone",
         "data": {
           "lights": "Lamps",
           "lux_sensor": "Lux sensor (optional)",
@@ -36,6 +43,23 @@
         "data_description": {
           "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
           "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+        }
+      },
+      "lamp": {
+        "title": "Lamp calibration",
+        "description": "Choose the lamp to calibrate.",
+        "data": {
+          "lamp": "Lamp"
+        }
+      },
+      "calibrate": {
+        "title": "Calibrate {lamp}",
+        "description": "A colour lamp without a white channel shows warm white redder than an RGBW lamp, whose white LEDs soften it. A positive offset makes this lamp show a warmer colour temperature as a less red colour, so it matches the other lamps. 0 removes the calibration.",
+        "data": {
+          "kelvin_offset": "Colour temperature offset"
+        },
+        "data_description": {
+          "kelvin_offset": "Added to the zone's colour temperature for this lamp only, for example 600 to show 1000 K as 1600 K."
         }
       }
     },

@@ -11,6 +11,10 @@ CONF_LIGHTS: Final = "lights"
 CONF_LUX_SENSOR: Final = "lux_sensor"
 CONF_MIN_KELVIN: Final = "min_kelvin"
 CONF_MAX_KELVIN: Final = "max_kelvin"
+# Per-lamp calibration: {entity_id: {"kelvin_offset": K}}.
+CONF_CALIBRATION: Final = "calibration"
+CONF_LAMP: Final = "lamp"
+CONF_KELVIN_OFFSET: Final = "kelvin_offset"
 
 # Defaults match the daylight-rgbw Node-RED node this replaces.
 DEFAULT_MIN_KELVIN: Final = 1000
