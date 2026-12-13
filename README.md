@@ -62,6 +62,17 @@ hand (dashboard, app, voice), the zone switches to Manual and stops
 overriding it. Switching the lamp off and on again returns the zone to Auto.
 You can also flip `switch.<zone>_automatic` on a dashboard.
 
+### Lamp calibration
+
+A colour lamp without a white channel shows warm white redder than an RGBW
+lamp, whose white LEDs soften it. To make them match in one zone, give that
+lamp a **colour temperature offset**: **Configure → Lamp calibration**, pick
+the lamp, and enter the offset. With +600 K, the zone's 1000 K evening colour
+shows on that lamp as 1600 K, while the RGBW lamps keep 1000 K plus their
+white channel. Inside the lamp's own white range the offset shifts its colour
+temperature the same way, so there is no jump at the edge of the range.
+Patterns aren't affected. An offset of 0 removes the calibration.
+
 Home Assistant 2026.12 and newer put the device's area in front of new
 entity IDs, for example `select.living_room_ledstrip_mode`.
 
@@ -118,7 +129,8 @@ Home Assistant. Manual installs don't get update notifications.
 2. Name the zone, choose its lamps, optionally a lux sensor, and the colour
    temperature range for sunrise/sunset and noon.
 3. The zone starts in **Daylight** mode and **Auto**. Change lamps, lux sensor
-   or range later with **Configure**.
+   or range later with **Configure → Zone**, and calibrate a lamp with
+   **Configure → Lamp calibration**.
 
 ## Coming from the daylight-rgbw Node-RED nodes
 

@@ -286,3 +286,48 @@ async def test_fibaro_native_programs(hass, lamps) -> None:
     assert zwave[-1].data["value"] == 8  # native rainbow on the Fibaro...
     assert [c.data["entity_id"] for c in lamps[before:]] == [HUE]  # ...software on Hue
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+GO = "light.hue_go"
+GO_ATTRS = {
+    "supported_color_modes": ["color_temp", "hs"],
+    "min_color_temp_kelvin": 2000,
+    "max_color_temp_kelvin": 6535,
+}
+
+
+async def _calibrated_zone(hass: HomeAssistant) -> MockConfigEntry:
+    hass.states.async_set(GO, "on", GO_ATTRS)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Ledstrip",
+        data={},
+        options={
+            CONF_LIGHTS: [STRIP, GO],
+            CONF_MIN_KELVIN: 1000,
+            CONF_MAX_KELVIN: 6000,
+            "calibration": {GO: {"kelvin_offset": 600}},
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_kelvin_offset_at_night(hass, lamps, freezer) -> None:
+    """1000 K: the strip keeps 1000 K + W45, the Go gets the 1600 K colour."""
+    freezer.move_to("2026-12-06 23:00:00+00:00")  # sun far below the horizon
+    entry = await _calibrated_zone(hass)
+    assert _calls_for(lamps, STRIP)[-1]["rgbw_color"] == (255, 58, 0, 115)
+    assert _calls_for(lamps, GO)[-1] == {"entity_id": GO, "rgb_color": (255, 114, 0)}
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_kelvin_offset_in_white_range(hass, lamps) -> None:
+    """In the Go's white range the offset shifts its colour temperature."""
+    entry = await _calibrated_zone(hass)  # noon: ~4408 K
+    kelvin = float(hass.states.get(_eid(hass, "sensor", "color_temperature")).state)
+    assert _calls_for(lamps, GO)[-1]["color_temp_kelvin"] == round(kelvin + 600)
+    assert _calls_for(lamps, STRIP)[-1]["rgbw_color"][:3] == kelvin_to_rgb(kelvin)
+    await hass.config_entries.async_unload(entry.entry_id)
