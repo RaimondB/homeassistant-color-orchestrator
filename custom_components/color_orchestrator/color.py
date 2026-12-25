@@ -92,6 +92,24 @@ def sun_kelvin(elevation_deg: float, min_kelvin: float, max_kelvin: float) -> fl
     return min_kelvin + fraction * (max_kelvin - min_kelvin)
 
 
+def daily_kelvin(
+    elevation_deg: float,
+    noon_elevation_deg: float,
+    min_kelvin: float,
+    max_kelvin: float,
+) -> float:
+    """Map sun elevation to colour temperature relative to today's noon.
+
+    Horizon (and below) gives min_kelvin, the day's highest sun max_kelvin,
+    so a winter noon is as cool as a summer one. A day on which the sun
+    doesn't rise stays at min_kelvin.
+    """
+    if noon_elevation_deg <= 0:
+        return min_kelvin
+    fraction = _clamp(elevation_deg / noon_elevation_deg, 0.0, 1.0)
+    return min_kelvin + fraction * (max_kelvin - min_kelvin)
+
+
 def lux_brightness(
     lux: float,
     lux_dark: float,

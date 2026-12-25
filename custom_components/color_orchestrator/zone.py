@@ -5,7 +5,10 @@ Rules:
 - A lamp that turns on gets the zone's colour (or native program) at once.
 - Auto/Manual: a colour or brightness change a person makes (dashboard,
   app, voice) switches the zone to Manual; switching a lamp off and on again
-  returns it to Auto. The Auto switch can also be flipped by hand.
+  returns it to Auto. A lamp that only lost its connection (or came back
+  after a restart) doesn't. The Auto switch can also be flipped by hand.
+- Night dims the lamps, so the zone remembers each lamp's brightness and
+  gives it back with the first colour of another mode.
 - Daylight updates are rate limited and dead-banded per lamp.
 """
 
@@ -22,8 +25,9 @@ from typing import Any
 
 from astral import Observer
 from astral.sun import elevation as sun_elevation
+from astral.sun import noon as sun_noon
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import (
     CALLBACK_TYPE,
     Context,
@@ -39,15 +43,18 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .color import ColorIntent, lux_brightness, sun_kelvin
+from .color import ColorIntent, daily_kelvin, lux_brightness, sun_kelvin
 from .const import (
     BRIGHTNESS_DEADBAND,
     CONF_CALIBRATION,
+    CONF_CURVE,
     CONF_KELVIN_OFFSET,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
     CONF_MAX_KELVIN,
     CONF_MIN_KELVIN,
+    CURVE_DAILY,
+    CURVE_SUN_HEIGHT,
     DAYLIGHT_MIN_SEND_S,
     DAYLIGHT_TICK_S,
     DEFAULT_MAX_KELVIN,
@@ -57,6 +64,7 @@ from .const import (
     MODE_CHRISTMAS,
     MODE_DAYLIGHT,
     MODE_DISCO,
+    MODE_NIGHT,
     MODE_RAINBOW,
     NATIVE_ONLY_MODES,
     PATTERN_MIN_INTERVAL_S,
@@ -64,6 +72,7 @@ from .const import (
     SETTING_LUX_DARK,
     SETTING_MAX_BRIGHTNESS,
     SETTING_MIN_BRIGHTNESS,
+    SETTING_NIGHT_BRIGHTNESS,
     SETTING_SPEED,
     SETTING_WHITE_LEVEL,
     SETTINGS,
@@ -111,6 +120,7 @@ class Zone:
         self.lux_sensor: str | None = config.get(CONF_LUX_SENSOR) or None
         self.min_kelvin = float(config.get(CONF_MIN_KELVIN, DEFAULT_MIN_KELVIN))
         self.max_kelvin = float(config.get(CONF_MAX_KELVIN, DEFAULT_MAX_KELVIN))
+        self.curve: str = config.get(CONF_CURVE, CURVE_SUN_HEIGHT)
         # Per-lamp Kelvin offset: a colour lamp without a white channel shows
         # warm white redder than an RGBW lamp, whose white LEDs soften it.
         self.kelvin_offsets: dict[str, float] = {
@@ -124,12 +134,16 @@ class Zone:
         self.settings: dict[str, float] = {k: v[0] for k, v in SETTINGS.items()}
         self.daylight: ColorIntent | None = None
         self.smoothed_lux: float | None = None
+        # Brightness (1-255) lamps had before Night dimmed them.
+        self.day_brightness: dict[str, int] = {}
 
         self.natives: dict[str, dict[str, int]] = {
             light: native_programs(hass, light) for light in self.lights
         }
         self._started = False
         self._last_sent: dict[str, tuple[float, ColorIntent]] = {}
+        # Last on/off state per lamp, ignoring unavailable and unknown.
+        self._last_known: dict[str, str] = {}
         self._contexts: deque[str] = deque(maxlen=64)
         self._pattern_task: asyncio.Task[None] | None = None
         self._listeners: list[CALLBACK_TYPE] = []
@@ -157,6 +171,9 @@ class Zone:
     async def async_start(self, _hass: HomeAssistant | None = None) -> None:
         """Start once Home Assistant runs, so the lamps' states exist."""
         self._started = True
+        for light in self.lights:
+            if (state := self.hass.states.get(light)) is not None:
+                self._remember_state(light, state)
         self._unsubs.append(
             async_track_state_change_event(
                 self.hass, self.lights, self._async_light_changed
@@ -201,8 +218,8 @@ class Zone:
             return  # the pattern loop reads it on its next step
         self.daylight = self._daylight_intent()
         self._notify()
-        if self._started and self.auto and self.mode == MODE_DAYLIGHT:
-            await self._async_daylight_all(force=True)
+        if self._started and self.auto:
+            await self._async_send_steady(force=True)
 
     # --- daylight --------------------------------------------------------
 
@@ -227,7 +244,15 @@ class Zone:
             latitude=self.hass.config.latitude, longitude=self.hass.config.longitude
         )
         elevation = sun_elevation(observer, dt_util.utcnow(), with_refraction=False)
-        kelvin = sun_kelvin(elevation, self.min_kelvin, self.max_kelvin)
+        if self.curve == CURVE_DAILY:
+            highest = sun_elevation(
+                observer,
+                sun_noon(observer, dt_util.now().date()),
+                with_refraction=False,
+            )
+            kelvin = daily_kelvin(elevation, highest, self.min_kelvin, self.max_kelvin)
+        else:
+            kelvin = sun_kelvin(elevation, self.min_kelvin, self.max_kelvin)
         brightness = None
         if self.lux_sensor is not None and self.smoothed_lux is not None:
             brightness = lux_brightness(
@@ -248,10 +273,26 @@ class Zone:
         self.daylight = self._daylight_intent()
         self._notify()
         if self.auto and self.mode == MODE_DAYLIGHT:
-            await self._async_daylight_all(force=False)
+            await self._async_send_steady(force=False)
 
-    async def _async_daylight_all(self, *, force: bool) -> None:
-        intent = self.daylight or self._daylight_intent()
+    # --- steady modes: daylight and night ---------------------------------
+
+    def _steady_intent(self) -> ColorIntent | None:
+        """What Daylight or Night asks for now; None in other modes."""
+        if self.mode == MODE_DAYLIGHT:
+            return self.daylight or self._daylight_intent()
+        if self.mode == MODE_NIGHT:
+            return ColorIntent(
+                kelvin=self.min_kelvin,
+                white_pct=self.settings[SETTING_WHITE_LEVEL],
+                brightness_pct=self.settings[SETTING_NIGHT_BRIGHTNESS],
+            )
+        return None
+
+    async def _async_send_steady(self, *, force: bool) -> None:
+        intent = self._steady_intent()
+        if intent is None:
+            return
         for light in self.lights:
             await self._async_send(light, intent, force=force)
 
@@ -264,8 +305,8 @@ class Zone:
         self._cancel_pattern()
         if not self._started or not self.auto:
             return
-        if self.mode == MODE_DAYLIGHT:
-            await self._async_daylight_all(force=True)
+        if self.mode in (MODE_DAYLIGHT, MODE_NIGHT):
+            await self._async_send_steady(force=True)
             return
         native = self._native_lights()
         for light in native:
@@ -326,6 +367,12 @@ class Zone:
         data = build_turn_on(lamp_intent, state.attributes)
         if not data:
             return
+        if self.mode == MODE_NIGHT:
+            if (brightness := state.attributes.get("brightness")) is not None:
+                self.day_brightness.setdefault(light, brightness)
+        elif (brightness := self.day_brightness.pop(light, None)) is not None:
+            if "brightness_pct" not in data:
+                data["brightness"] = brightness
         await self.hass.services.async_call(
             "light",
             "turn_on",
@@ -338,6 +385,11 @@ class Zone:
     # --- lamp events -----------------------------------------------------
 
     @callback
+    def _remember_state(self, light: str, state: State) -> None:
+        if state.state in (STATE_ON, STATE_OFF):
+            self._last_known[light] = state.state
+
+    @callback
     def _async_light_changed(self, event: Event[EventStateChangedData]) -> None:
         light = event.data["entity_id"]
         old, new = event.data["old_state"], event.data["new_state"]
@@ -345,8 +397,12 @@ class Zone:
             return
         was_on = old is not None and old.state == STATE_ON
         is_on = new.state == STATE_ON
+        was_off = self._last_known.get(light) == STATE_OFF
+        self._remember_state(light, new)
         if is_on and not was_on:
             if not self.auto:
+                if not was_off:
+                    return  # only reconnected: the manual choice stands
                 self.auto = True  # off and on again: back to Auto
                 self._notify()
                 self.hass.async_create_task(self._async_run_mode())
@@ -354,7 +410,11 @@ class Zone:
             self._last_sent.pop(light, None)
             self.hass.async_create_task(self._async_apply_one(light))
             return
-        if was_on and is_on and self.auto and self._is_manual(old, new):
+        if not (was_on and is_on and self._is_manual(old, new)):
+            return
+        if self.mode != MODE_NIGHT:
+            self.day_brightness.pop(light, None)  # a newer choice
+        if self.auto:
             _LOGGER.debug(
                 "%s: manual change on %s, switching to Manual", self.name, light
             )
@@ -376,10 +436,8 @@ class Zone:
     async def _async_apply_one(self, light: str) -> None:
         if not self.auto or not self._started:
             return
-        if self.mode == MODE_DAYLIGHT:
-            await self._async_send(
-                light, self.daylight or self._daylight_intent(), force=True
-            )
+        if (intent := self._steady_intent()) is not None:
+            await self._async_send(light, intent, force=True)
         elif self.mode in self.natives[light]:
             await self._async_start_native(light)
         # software patterns reach the lamp on their next step

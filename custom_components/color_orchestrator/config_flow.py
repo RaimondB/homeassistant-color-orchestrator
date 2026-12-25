@@ -18,11 +18,15 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
 )
 
 from .const import (
     CONF_CALIBRATION,
+    CONF_CURVE,
     CONF_KELVIN_OFFSET,
     CONF_LAMP,
     CONF_LIGHTS,
@@ -30,6 +34,9 @@ from .const import (
     CONF_MAX_KELVIN,
     CONF_MIN_KELVIN,
     CONF_NAME,
+    CURVE_DAILY,
+    CURVE_SUN_HEIGHT,
+    CURVES,
     DEFAULT_MAX_KELVIN,
     DEFAULT_MIN_KELVIN,
     DOMAIN,
@@ -42,6 +49,15 @@ _KELVIN = NumberSelector(
         step=100,
         unit_of_measurement="K",
         mode=NumberSelectorMode.BOX,
+    )
+)
+
+
+_CURVE = SelectSelector(
+    SelectSelectorConfig(
+        options=list(CURVES),
+        translation_key="curve",
+        mode=SelectSelectorMode.LIST,
     )
 )
 
@@ -73,6 +89,11 @@ def _zone_schema(values: dict[str, Any], *, with_name: bool) -> vol.Schema:
             CONF_MAX_KELVIN, default=values.get(CONF_MAX_KELVIN, DEFAULT_MAX_KELVIN)
         )
     ] = _KELVIN
+    # Zones from before the setting existed keep the curve they had.
+    default_curve = CURVE_DAILY if with_name else CURVE_SUN_HEIGHT
+    fields[vol.Required(CONF_CURVE, default=values.get(CONF_CURVE, default_curve))] = (
+        _CURVE
+    )
     return vol.Schema(fields)
 
 
@@ -101,6 +122,7 @@ def _zone_options(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_LUX_SENSOR: user_input.get(CONF_LUX_SENSOR) or None,
         CONF_MIN_KELVIN: int(user_input[CONF_MIN_KELVIN]),
         CONF_MAX_KELVIN: int(user_input[CONF_MAX_KELVIN]),
+        CONF_CURVE: user_input[CONF_CURVE],
     }
 
 

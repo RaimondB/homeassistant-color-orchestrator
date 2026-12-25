@@ -10,6 +10,7 @@ from astral.sun import elevation
 
 from custom_components.color_orchestrator.color import (
     ColorIntent,
+    daily_kelvin,
     hsl_to_rgb,
     kelvin_to_rgb,
     lux_brightness,
@@ -67,6 +68,20 @@ def test_sun_kelvin_bounds() -> None:
     assert sun_kelvin(0, 1000, 6000) == 1000
     assert sun_kelvin(90, 1000, 6000) == 6000
     assert sun_kelvin(45, 2000, 4000) == 3000
+
+
+@pytest.mark.parametrize("noon", [14.5, 38, 61.4])
+def test_daily_kelvin_is_coolest_at_noon_in_every_season(noon: float) -> None:
+    assert daily_kelvin(noon, noon, 1000, 6000) == 6000
+    assert daily_kelvin(noon / 2, noon, 1000, 6000) == 3500
+    assert daily_kelvin(0, noon, 1000, 6000) == 1000
+    assert daily_kelvin(-20, noon, 1000, 6000) == 1000
+    assert daily_kelvin(noon + 0.1, noon, 1000, 6000) == 6000  # never above
+
+
+def test_daily_kelvin_polar_night_stays_warm() -> None:
+    assert daily_kelvin(-3, -3, 1000, 6000) == 1000
+    assert daily_kelvin(0, 0, 1000, 6000) == 1000
 
 
 @pytest.mark.parametrize(

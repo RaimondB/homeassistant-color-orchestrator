@@ -51,7 +51,9 @@ def build_turn_on(intent: ColorIntent, attrs: Mapping[str, Any]) -> dict[str, An
 
     dimmable = bool(modes - {"onoff"})
     if intent.brightness_pct is not None and dimmable:
-        data["brightness_pct"] = round(intent.brightness_pct)
+        # Whole percents, except where a lamp is dim enough to see the difference.
+        pct = intent.brightness_pct
+        data["brightness_pct"] = round(pct, 1) if pct < 10 else round(pct)
     if data and intent.transition is not None:
         data["transition"] = intent.transition
     return data

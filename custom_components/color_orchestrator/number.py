@@ -1,4 +1,4 @@
-"""Zone settings: white level, lux-driven brightness range, pattern speed."""
+"""Zone settings: white level, brightness levels, pattern speed."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .const import (
     SETTING_LUX_DARK,
     SETTING_MAX_BRIGHTNESS,
     SETTING_MIN_BRIGHTNESS,
+    SETTING_NIGHT_BRIGHTNESS,
     SETTING_SPEED,
     SETTING_WHITE_LEVEL,
     SETTINGS,
@@ -27,6 +28,7 @@ _UNITS = {
     SETTING_LUX_DARK: LIGHT_LUX,
     SETTING_LUX_BRIGHT: LIGHT_LUX,
     SETTING_SPEED: "x",
+    SETTING_NIGHT_BRIGHTNESS: PERCENTAGE,
 }
 # Brightness follows lux only when the zone has a lux sensor.
 _LUX_SETTINGS = (

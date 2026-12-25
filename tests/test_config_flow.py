@@ -7,9 +7,11 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import config_validation as cv
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.color_orchestrator.const import (
     CONF_CALIBRATION,
+    CONF_CURVE,
     CONF_KELVIN_OFFSET,
     CONF_LAMP,
     CONF_LIGHTS,
@@ -17,6 +19,8 @@ from custom_components.color_orchestrator.const import (
     CONF_MAX_KELVIN,
     CONF_MIN_KELVIN,
     CONF_NAME,
+    CURVE_DAILY,
+    CURVE_SUN_HEIGHT,
     DOMAIN,
 )
 
@@ -54,6 +58,7 @@ async def test_create_zone(hass: HomeAssistant) -> None:
         CONF_LUX_SENSOR: "sensor.zithoek_lux",
         CONF_MIN_KELVIN: 1000,
         CONF_MAX_KELVIN: 6000,
+        CONF_CURVE: CURVE_DAILY,  # the default for a new zone
     }
 
 
@@ -97,6 +102,7 @@ async def test_options_change_lamps_and_drop_lux(hass: HomeAssistant) -> None:
             CONF_LIGHTS: ["light.strip", "light.hue"],
             CONF_MIN_KELVIN: 1500,
             CONF_MAX_KELVIN: 5500,
+            CONF_CURVE: CURVE_SUN_HEIGHT,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -105,8 +111,22 @@ async def test_options_change_lamps_and_drop_lux(hass: HomeAssistant) -> None:
         CONF_LUX_SENSOR: None,
         CONF_MIN_KELVIN: 1500,
         CONF_MAX_KELVIN: 5500,
+        CONF_CURVE: CURVE_SUN_HEIGHT,
     }
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_zone_without_curve_keeps_sun_height(hass: HomeAssistant) -> None:
+    """Editing a zone made before 1.2 doesn't change its curve unasked."""
+    options = {k: v for k, v in _INPUT.items() if k != CONF_NAME}
+    entry = MockConfigEntry(domain=DOMAIN, title="Old", data={}, options=options)
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "zone"}
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], options)
+    assert entry.options[CONF_CURVE] == CURVE_SUN_HEIGHT
 
 
 async def _zone_entry(hass: HomeAssistant, lights: list[str]):

@@ -8,18 +8,22 @@
           "name": "Name",
           "lights": "Lamps",
           "lux_sensor": "Lux sensor (optional)",
-          "min_kelvin": "Colour temperature at sunrise and sunset",
-          "max_kelvin": "Colour temperature with the sun overhead"
+          "min_kelvin": "Warmest colour temperature",
+          "max_kelvin": "Coolest colour temperature",
+          "curve": "Daylight curve"
         },
         "data_description": {
           "name": "Shown as the device name, for example Ledstrip.",
           "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
-          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on.",
+          "min_kelvin": "Used at sunrise and sunset, and in the dark.",
+          "max_kelvin": "Used in the middle of the day.",
+          "curve": "How cool the light gets during the day."
         }
       }
     },
     "error": {
-      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
+      "kelvin_range": "The warmest colour temperature must be lower than the coolest.",
       "no_lights": "Choose at least one lamp."
     }
   },
@@ -37,12 +41,16 @@
         "data": {
           "lights": "Lamps",
           "lux_sensor": "Lux sensor (optional)",
-          "min_kelvin": "Colour temperature at sunrise and sunset",
-          "max_kelvin": "Colour temperature with the sun overhead"
+          "min_kelvin": "Warmest colour temperature",
+          "max_kelvin": "Coolest colour temperature",
+          "curve": "Daylight curve"
         },
         "data_description": {
           "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
-          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on.",
+          "min_kelvin": "Used at sunrise and sunset, and in the dark.",
+          "max_kelvin": "Used in the middle of the day.",
+          "curve": "How cool the light gets during the day."
         }
       },
       "lamp": {
@@ -64,7 +72,7 @@
       }
     },
     "error": {
-      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
+      "kelvin_range": "The warmest colour temperature must be lower than the coolest.",
       "no_lights": "Choose at least one lamp."
     }
   },
@@ -74,6 +82,7 @@
         "name": "Mode",
         "state": {
           "daylight": "Daylight",
+          "night": "Night",
           "christmas": "Christmas",
           "disco": "Disco",
           "rainbow": "Rainbow",
@@ -107,6 +116,9 @@
       },
       "speed": {
         "name": "Pattern speed"
+      },
+      "night_brightness": {
+        "name": "Night brightness"
       }
     },
     "sensor": {
@@ -115,6 +127,14 @@
       },
       "daylight_brightness": {
         "name": "Daylight brightness"
+      }
+    }
+  },
+  "selector": {
+    "curve": {
+      "options": {
+        "daily": "Every day the same: coolest at noon, in winter too",
+        "sun_height": "Real sun height: warmer in winter, coolest only with the sun overhead"
       }
     }
   }
