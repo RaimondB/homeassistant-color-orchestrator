@@ -124,6 +124,11 @@ def lux_brightness(
     return max_pct + fraction * (min_pct - max_pct)
 
 
+def scale_brightness(pct: float, low: float, high: float) -> float:
+    """Spread the zone's 0-100 % over one lamp's own brightness range."""
+    return low + _clamp(pct, 0.0, 100.0) * (high - low) / 100.0
+
+
 @dataclass(frozen=True)
 class ColorIntent:
     """What a source wants lamps to show, independent of any lamp.

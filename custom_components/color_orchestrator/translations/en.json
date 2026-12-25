@@ -62,18 +62,23 @@
       },
       "calibrate": {
         "title": "Calibrate {lamp}",
-        "description": "A colour lamp without a white channel shows warm white redder than an RGBW lamp, whose white LEDs soften it. A positive offset makes this lamp show a warmer colour temperature as a less red colour, so it matches the other lamps. 0 removes the calibration.",
+        "description": "Make this lamp match the others in the zone. The defaults (0 K, 0 % and 100 %) remove the calibration.",
         "data": {
-          "kelvin_offset": "Colour temperature offset"
+          "kelvin_offset": "Colour temperature offset",
+          "min_brightness": "Lowest brightness",
+          "max_brightness": "Highest brightness"
         },
         "data_description": {
-          "kelvin_offset": "Added to the zone's colour temperature for this lamp only, for example 600 to show 1000 K as 1600 K."
+          "kelvin_offset": "Added to the zone's colour temperature for this lamp only, for example 600 to show 1000 K as 1600 K. Use it when a colour lamp without a white channel looks redder than an RGBW lamp.",
+          "min_brightness": "Raise this when the lamp gets too dark at night. The zone's 0-100 % is spread between the lowest and highest brightness.",
+          "max_brightness": "Lower this when the lamp is too bright next to the others."
         }
       }
     },
     "error": {
       "kelvin_range": "The warmest colour temperature must be lower than the coolest.",
-      "no_lights": "Choose at least one lamp."
+      "no_lights": "Choose at least one lamp.",
+      "brightness_range": "The lowest brightness must be lower than the highest."
     }
   },
   "entity": {

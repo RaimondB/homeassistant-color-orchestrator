@@ -14,6 +14,7 @@ from custom_components.color_orchestrator.color import (
     hsl_to_rgb,
     kelvin_to_rgb,
     lux_brightness,
+    scale_brightness,
     sun_kelvin,
 )
 
@@ -111,6 +112,14 @@ def test_lux_brightness_supplements_daylight(lux: float, expected: float) -> Non
 def test_lux_brightness_degenerate_range() -> None:
     assert lux_brightness(5, 10, 10, 10, 100) == 100
     assert lux_brightness(50, 10, 10, 10, 100) == 10
+
+
+@pytest.mark.parametrize(
+    ("pct", "low", "high", "expected"),
+    [(5, 20, 100, 24), (100, 20, 100, 100), (50, 0, 60, 30), (5, 0, 100, 5)],
+)
+def test_scale_brightness(pct, low, high, expected) -> None:
+    assert scale_brightness(pct, low, high) == pytest.approx(expected)
 
 
 def test_intent_rgbw_white_level() -> None:

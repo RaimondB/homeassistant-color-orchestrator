@@ -43,7 +43,13 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .color import ColorIntent, daily_kelvin, lux_brightness, sun_kelvin
+from .color import (
+    ColorIntent,
+    daily_kelvin,
+    lux_brightness,
+    scale_brightness,
+    sun_kelvin,
+)
 from .const import (
     BRIGHTNESS_DEADBAND,
     CONF_CALIBRATION,
@@ -51,7 +57,9 @@ from .const import (
     CONF_KELVIN_OFFSET,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
+    CONF_MAX_BRIGHTNESS,
     CONF_MAX_KELVIN,
+    CONF_MIN_BRIGHTNESS,
     CONF_MIN_KELVIN,
     CURVE_DAILY,
     CURVE_SUN_HEIGHT,
@@ -60,6 +68,7 @@ from .const import (
     DEFAULT_MAX_KELVIN,
     DEFAULT_MIN_KELVIN,
     KELVIN_DEADBAND,
+    LOWEST_BRIGHTNESS,
     LUX_SMOOTHING,
     MODE_CHRISTMAS,
     MODE_DAYLIGHT,
@@ -127,6 +136,16 @@ class Zone:
             light: float(values.get(CONF_KELVIN_OFFSET, 0))
             for light, values in (config.get(CONF_CALIBRATION) or {}).items()
             if values.get(CONF_KELVIN_OFFSET)
+        }
+        # Per-lamp brightness range (%): lamps dim differently, so the same
+        # percentage can be fine on one and nearly dark on another.
+        self.brightness_ranges: dict[str, tuple[float, float]] = {
+            light: (
+                float(values.get(CONF_MIN_BRIGHTNESS, 0)),
+                float(values.get(CONF_MAX_BRIGHTNESS, 100)),
+            )
+            for light, values in (config.get(CONF_CALIBRATION) or {}).items()
+            if CONF_MIN_BRIGHTNESS in values or CONF_MAX_BRIGHTNESS in values
         }
 
         self.mode: str = MODE_DAYLIGHT
@@ -364,6 +383,13 @@ class Zone:
         lamp_intent = intent
         if intent.kelvin is not None and (offset := self.kelvin_offsets.get(light)):
             lamp_intent = replace(intent, kelvin=intent.kelvin + offset)
+        if intent.brightness_pct is not None and light in self.brightness_ranges:
+            pct = scale_brightness(
+                intent.brightness_pct, *self.brightness_ranges[light]
+            )
+            lamp_intent = replace(
+                lamp_intent, brightness_pct=max(pct, LOWEST_BRIGHTNESS)
+            )
         data = build_turn_on(lamp_intent, state.attributes)
         if not data:
             return

@@ -508,3 +508,24 @@ async def test_brightness_from_before_night_survives_restart(hass, lamps) -> Non
     await hass.async_block_till_done()
     assert entry.runtime_data.day_brightness == before
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_brightness_range_per_lamp(hass, lamps) -> None:
+    """Each lamp dims within its own range; the others are unaffected."""
+    entry = await _start_zone(
+        hass,
+        **{CONF_LUX_SENSOR: LUX},
+        calibration={STRIP: {"min_brightness": 20}, SPARE: {"max_brightness": 10}},
+    )
+    assert _calls_for(lamps, HUE)[-1]["brightness_pct"] == 94  # daylight, 28 lx
+    assert _calls_for(lamps, STRIP)[-1]["brightness_pct"] == 96
+
+    await _set_mode(hass, "night")  # 5 %
+    assert _calls_for(lamps, HUE)[-1]["brightness_pct"] == 5
+    assert _calls_for(lamps, STRIP)[-1]["brightness_pct"] == 24
+
+    # 10 % of 5 % would round to 0, which switches a lamp off.
+    hass.states.async_set(SPARE, "on", RGBW_ATTRS)
+    await hass.async_block_till_done()
+    assert _calls_for(lamps, SPARE)[-1]["brightness_pct"] == 0.5
+    await hass.config_entries.async_unload(entry.entry_id)

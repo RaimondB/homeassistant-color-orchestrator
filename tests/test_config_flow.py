@@ -16,7 +16,9 @@ from custom_components.color_orchestrator.const import (
     CONF_LAMP,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
+    CONF_MAX_BRIGHTNESS,
     CONF_MAX_KELVIN,
+    CONF_MIN_BRIGHTNESS,
     CONF_MIN_KELVIN,
     CONF_NAME,
     CURVE_DAILY,
@@ -188,4 +190,26 @@ async def test_lamp_calibration_set_kept_and_removed(hass: HomeAssistant) -> Non
     # ...and 0 removes it.
     await _calibrate(hass, entry, "light.hue_go", 0)
     assert CONF_CALIBRATION not in entry.options
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_brightness_range_checked_and_stored(hass: HomeAssistant) -> None:
+    entry = await _zone_entry(hass, ["light.strip"])
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    for step in ({"next_step_id": "lamp"}, {CONF_LAMP: "light.strip"}):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], step
+        )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_MIN_BRIGHTNESS: 60, CONF_MAX_BRIGHTNESS: 60}
+    )
+    assert result["errors"] == {"base": "brightness_range"}
+    _serializable(result)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_MIN_BRIGHTNESS: 20, CONF_MAX_BRIGHTNESS: 100}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    # Only what differs from the defaults.
+    assert entry.options[CONF_CALIBRATION] == {"light.strip": {CONF_MIN_BRIGHTNESS: 20}}
     await hass.config_entries.async_unload(entry.entry_id)

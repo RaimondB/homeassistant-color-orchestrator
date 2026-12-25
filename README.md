@@ -97,14 +97,22 @@ actions:
 
 ### Lamp calibration
 
-A colour lamp without a white channel shows warm white redder than an RGBW
-lamp, whose white LEDs soften it. To make them match in one zone, give that
-lamp a **colour temperature offset**: **Configure → Lamp calibration**, pick
-the lamp, and enter the offset. With +600 K, the zone's 1000 K evening colour
-shows on that lamp as 1600 K, while the RGBW lamps keep 1000 K plus their
-white channel. Inside the lamp's own white range the offset shifts its colour
-temperature the same way, so there is no jump at the edge of the range.
-Patterns aren't affected. An offset of 0 removes the calibration.
+Lamps in one zone can look different with the same settings. Under
+**Configure → Lamp calibration**, pick a lamp and make it match the others.
+The defaults (0 K, 0 % and 100 %) remove the calibration.
+
+**Colour temperature offset**: a colour lamp without a white channel shows
+warm white redder than an RGBW lamp, whose white LEDs soften it. With an
+offset of +600 K, the zone's 1000 K evening colour shows on that lamp as 1600
+K, while the RGBW lamps keep 1000 K plus their white channel. Inside the
+lamp's own white range the offset shifts its colour temperature the same way,
+so there is no jump at the edge of the range. Patterns aren't affected.
+
+**Lowest and highest brightness**: lamps dim differently, so 5 % can be fine on
+one lamp and nearly dark on another. The zone's 0-100 % is spread between the
+two. With a lowest brightness of 20 %, Night at 5 % gives that lamp 24 %, and
+100 % stays 100 %. This applies whenever the zone sets brightness: in Night,
+and in Daylight with a lux sensor.
 
 Home Assistant 2026.12 and newer put the device's area in front of new
 entity IDs, for example `select.living_room_ledstrip_mode`.
