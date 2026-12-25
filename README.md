@@ -4,8 +4,8 @@
 [![CI](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/RaimondB/homeassistant-color-orchestrator/actions/workflows/ci.yml)
 
 Home Assistant integration that gives a group of lamps their colour: following
-**daylight** through the day, as a **pattern** (Christmas, disco, rainbow), or
-by starting a lamp's own **built-in programs**. It works with any colour lamp:
+**daylight** through the day, dimmed and warm at **night**, as a **pattern**
+(Christmas, disco, rainbow), or by starting a lamp's own **built-in programs**. It works with any colour lamp:
 RGBW strips, RGB and Hue-style lamps, and white-only lamps with a colour
 temperature range.
 
@@ -15,9 +15,12 @@ Node-RED nodes.
 
 ## Features
 
-- **Daylight colour**: the sun's height sets the colour temperature: warm at
-  sunrise and sunset (1000 K by default), cool with the sun overhead (6000 K).
-  It uses Home Assistant's own location.
+- **Daylight colour**: the sun sets the colour temperature: warm at sunrise
+  and sunset (1000 K by default), cool in the middle of the day (6000 K). It
+  uses Home Assistant's own location, and you choose the
+  [curve](#daylight-curve).
+- **Night**: the zone's warmest colour, dimmed as far as your lamps go. When
+  Night ends, the lamps get their earlier brightness back.
 - **Brightness that supplements daylight** (optional, with a lux sensor): full
   brightness when the room is dark, dimmer as daylight gets stronger, so the
   lamp can serve as a light during the day. The lux reading is smoothed to
@@ -48,10 +51,11 @@ A zone is a group of lamps with one mode. For a zone named *Ledstrip*:
 
 | Entity | What it does |
 |---|---|
-| `select.ledstrip_mode` | Daylight, Christmas, Disco, Rainbow, plus built-in programs the lamps support |
+| `select.ledstrip_mode` | Daylight, Night, Christmas, Disco, Rainbow, plus built-in programs the lamps support |
 | `switch.ledstrip_automatic` | **On = Auto**: the zone sets the colour. **Off = Manual**: it leaves the lamps alone |
 | `number.ledstrip_white_level` | White channel level for RGBW lamps (default 45 %) |
 | `number.ledstrip_pattern_speed` | Pattern speed, 0.25x to 4x |
+| `number.ledstrip_night_brightness` | Brightness in Night mode, from 0.5 % (default 5 %) |
 | `number.ledstrip_minimum_brightness`, `number.ledstrip_maximum_brightness` | Brightness range (with a lux sensor) |
 | `number.ledstrip_lux_for_maximum_brightness`, `number.ledstrip_lux_for_minimum_brightness` | Lux at which brightness is at its maximum or minimum (with a lux sensor) |
 | `sensor.ledstrip_daylight_colour_temperature` | The colour temperature daylight asks for now |
@@ -60,18 +64,55 @@ A zone is a group of lamps with one mode. For a zone named *Ledstrip*:
 **Auto and Manual**: when someone changes a lamp's colour or brightness by
 hand (dashboard, app, voice), the zone switches to Manual and stops
 overriding it. Switching the lamp off and on again returns the zone to Auto.
+A lamp that loses its connection, or a Home Assistant restart, doesn't.
 You can also flip `switch.<zone>_automatic` on a dashboard.
+
+### Daylight curve
+
+Pick the curve under **Configure → Zone**:
+
+| Curve | Middle of the day in the Netherlands (1000-6000 K) |
+|---|---|
+| **Every day the same** (default for new zones) | 6000 K in every season |
+| **Real sun height** (zones made before version 1.2) | about 1800 K in December, 4400 K in June |
+
+Both are at their warmest from sunset to sunrise.
+
+### Night mode
+
+Night doesn't start by itself: select it on a dashboard or in an automation,
+and select Daylight to end it. For example:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "22:30:00"
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.ledstrip_mode
+    data:
+      option: night
+```
 
 ### Lamp calibration
 
-A colour lamp without a white channel shows warm white redder than an RGBW
-lamp, whose white LEDs soften it. To make them match in one zone, give that
-lamp a **colour temperature offset**: **Configure → Lamp calibration**, pick
-the lamp, and enter the offset. With +600 K, the zone's 1000 K evening colour
-shows on that lamp as 1600 K, while the RGBW lamps keep 1000 K plus their
-white channel. Inside the lamp's own white range the offset shifts its colour
-temperature the same way, so there is no jump at the edge of the range.
-Patterns aren't affected. An offset of 0 removes the calibration.
+Lamps in one zone can look different with the same settings. Under
+**Configure → Lamp calibration**, pick a lamp and make it match the others.
+The defaults (0 K, 0 % and 100 %) remove the calibration.
+
+**Colour temperature offset**: a colour lamp without a white channel shows
+warm white redder than an RGBW lamp, whose white LEDs soften it. With an
+offset of +600 K, the zone's 1000 K evening colour shows on that lamp as 1600
+K, while the RGBW lamps keep 1000 K plus their white channel. Inside the
+lamp's own white range the offset shifts its colour temperature the same way,
+so there is no jump at the edge of the range. Patterns aren't affected.
+
+**Lowest and highest brightness**: lamps dim differently, so 5 % can be fine on
+one lamp and nearly dark on another. The zone's 0-100 % is spread between the
+two. With a lowest brightness of 20 %, Night at 5 % gives that lamp 24 %, and
+100 % stays 100 %. This applies whenever the zone sets brightness: in Night,
+and in Daylight with a lux sensor.
 
 Home Assistant 2026.12 and newer put the device's area in front of new
 entity IDs, for example `select.living_room_ledstrip_mode`.
@@ -126,8 +167,8 @@ Home Assistant. Manual installs don't get update notifications.
 
 1. Go to **Settings → Devices & services → Helpers → Create helper → Color
    Orchestrator** (or **Add integration → Color Orchestrator**).
-2. Name the zone, choose its lamps, optionally a lux sensor, and the colour
-   temperature range for sunrise/sunset and noon.
+2. Name the zone, choose its lamps, optionally a lux sensor, its warmest and
+   coolest colour temperature, and the [daylight curve](#daylight-curve).
 3. The zone starts in **Daylight** mode and **Auto**. Change lamps, lux sensor
    or range later with **Configure → Zone**, and calibrate a lamp with
    **Configure → Lamp calibration**.
@@ -137,7 +178,7 @@ Home Assistant. Manual installs don't get update notifications.
 | Node-RED | Color Orchestrator |
 |---|---|
 | `daylight-rgbw` with latitude/longitude | Daylight mode, using Home Assistant's location |
-| min/max colour temperature | the zone's colour temperature range (same 1000 / 6000 K defaults) |
+| min/max colour temperature | the zone's colour temperature range (same 1000 / 6000 K defaults). For the same colours as before, choose the **Real sun height** curve |
 | white level (input or `white-level` topic) | `number.<zone>_white_level` |
 | `color-temp` topic | not needed: pick a mode, or switch the zone to Manual |
 | `item-switch` ON/OFF gating | automatic: only lamps that are on get colour, and a lamp that turns on gets it at once |

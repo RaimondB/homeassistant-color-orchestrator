@@ -5,6 +5,7 @@
         "default": "mdi:palette",
         "state": {
           "daylight": "mdi:weather-sunset",
+          "night": "mdi:bed",
           "christmas": "mdi:pine-tree",
           "disco": "mdi:disco-ball",
           "rainbow": "mdi:looks",
@@ -41,6 +42,9 @@
       },
       "speed": {
         "default": "mdi:speedometer"
+      },
+      "night_brightness": {
+        "default": "mdi:moon-waning-crescent"
       }
     },
     "sensor": {

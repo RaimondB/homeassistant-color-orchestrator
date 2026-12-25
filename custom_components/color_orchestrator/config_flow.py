@@ -18,18 +18,27 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
 )
 
 from .const import (
     CONF_CALIBRATION,
+    CONF_CURVE,
     CONF_KELVIN_OFFSET,
     CONF_LAMP,
     CONF_LIGHTS,
     CONF_LUX_SENSOR,
+    CONF_MAX_BRIGHTNESS,
     CONF_MAX_KELVIN,
+    CONF_MIN_BRIGHTNESS,
     CONF_MIN_KELVIN,
     CONF_NAME,
+    CURVE_DAILY,
+    CURVE_SUN_HEIGHT,
+    CURVES,
     DEFAULT_MAX_KELVIN,
     DEFAULT_MIN_KELVIN,
     DOMAIN,
@@ -42,6 +51,15 @@ _KELVIN = NumberSelector(
         step=100,
         unit_of_measurement="K",
         mode=NumberSelectorMode.BOX,
+    )
+)
+
+
+_CURVE = SelectSelector(
+    SelectSelectorConfig(
+        options=list(CURVES),
+        translation_key="curve",
+        mode=SelectSelectorMode.LIST,
     )
 )
 
@@ -73,6 +91,11 @@ def _zone_schema(values: dict[str, Any], *, with_name: bool) -> vol.Schema:
             CONF_MAX_KELVIN, default=values.get(CONF_MAX_KELVIN, DEFAULT_MAX_KELVIN)
         )
     ] = _KELVIN
+    # Zones from before the setting existed keep the curve they had.
+    default_curve = CURVE_DAILY if with_name else CURVE_SUN_HEIGHT
+    fields[vol.Required(CONF_CURVE, default=values.get(CONF_CURVE, default_curve))] = (
+        _CURVE
+    )
     return vol.Schema(fields)
 
 
@@ -95,12 +118,38 @@ _KELVIN_OFFSET = NumberSelector(
 )
 
 
+def _brightness_limit(low: int, high: int) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=low,
+            max=high,
+            step=1,
+            unit_of_measurement="%",
+            mode=NumberSelectorMode.BOX,
+        )
+    )
+
+
+# What an uncalibrated lamp has; only other values are stored.
+_CALIBRATION_DEFAULTS = {
+    CONF_KELVIN_OFFSET: 0,
+    CONF_MIN_BRIGHTNESS: 0,
+    CONF_MAX_BRIGHTNESS: 100,
+}
+_CALIBRATION_SELECTORS = {
+    CONF_KELVIN_OFFSET: _KELVIN_OFFSET,
+    CONF_MIN_BRIGHTNESS: _brightness_limit(0, 99),
+    CONF_MAX_BRIGHTNESS: _brightness_limit(1, 100),
+}
+
+
 def _zone_options(user_input: dict[str, Any]) -> dict[str, Any]:
     return {
         CONF_LIGHTS: list(user_input[CONF_LIGHTS]),
         CONF_LUX_SENSOR: user_input.get(CONF_LUX_SENSOR) or None,
         CONF_MIN_KELVIN: int(user_input[CONF_MIN_KELVIN]),
         CONF_MAX_KELVIN: int(user_input[CONF_MAX_KELVIN]),
+        CONF_CURVE: user_input[CONF_CURVE],
     }
 
 
@@ -198,26 +247,44 @@ class ColorOrchestratorOptionsFlow(OptionsFlow):
     async def async_step_calibrate(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Set the lamp's Kelvin offset."""
+        """Set the lamp's Kelvin offset and brightness range."""
         assert self._lamp is not None
         current = self._current
         calibration = dict(current.get(CONF_CALIBRATION) or {})
+        errors: dict[str, str] = {}
         if user_input is not None:
-            offset = int(user_input[CONF_KELVIN_OFFSET])
-            if offset:
-                calibration[self._lamp] = {CONF_KELVIN_OFFSET: offset}
+            values = {key: int(user_input[key]) for key in _CALIBRATION_DEFAULTS}
+            if values[CONF_MIN_BRIGHTNESS] >= values[CONF_MAX_BRIGHTNESS]:
+                errors["base"] = "brightness_range"
             else:
+                changed = {
+                    key: value
+                    for key, value in values.items()
+                    if value != _CALIBRATION_DEFAULTS[key]
+                }
                 calibration.pop(self._lamp, None)
-            options = {k: v for k, v in current.items() if k not in (CONF_CALIBRATION,)}
-            options.pop("name", None)
-            if calibration:
-                options[CONF_CALIBRATION] = calibration
-            return self.async_create_entry(data=options)
-        offset = (calibration.get(self._lamp) or {}).get(CONF_KELVIN_OFFSET, 0)
+                if changed:
+                    calibration[self._lamp] = changed
+                options = {
+                    k: v
+                    for k, v in current.items()
+                    if k not in (CONF_CALIBRATION, CONF_NAME)
+                }
+                if calibration:
+                    options[CONF_CALIBRATION] = calibration
+                return self.async_create_entry(data=options)
+        shown = {
+            **_CALIBRATION_DEFAULTS,
+            **(user_input or calibration.get(self._lamp) or {}),
+        }
         return self.async_show_form(
             step_id="calibrate",
             data_schema=vol.Schema(
-                {vol.Required(CONF_KELVIN_OFFSET, default=offset): _KELVIN_OFFSET}
+                {
+                    vol.Required(key, default=shown[key]): selector
+                    for key, selector in _CALIBRATION_SELECTORS.items()
+                }
             ),
             description_placeholders={"lamp": self._lamp},
+            errors=errors,
         )

@@ -8,18 +8,22 @@
           "name": "Name",
           "lights": "Lamps",
           "lux_sensor": "Lux sensor (optional)",
-          "min_kelvin": "Colour temperature at sunrise and sunset",
-          "max_kelvin": "Colour temperature with the sun overhead"
+          "min_kelvin": "Warmest colour temperature",
+          "max_kelvin": "Coolest colour temperature",
+          "curve": "Daylight curve"
         },
         "data_description": {
           "name": "Shown as the device name, for example Ledstrip.",
           "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
-          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on.",
+          "min_kelvin": "Used at sunrise and sunset, and in the dark.",
+          "max_kelvin": "Used in the middle of the day.",
+          "curve": "How cool the light gets during the day."
         }
       }
     },
     "error": {
-      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
+      "kelvin_range": "The warmest colour temperature must be lower than the coolest.",
       "no_lights": "Choose at least one lamp."
     }
   },
@@ -37,12 +41,16 @@
         "data": {
           "lights": "Lamps",
           "lux_sensor": "Lux sensor (optional)",
-          "min_kelvin": "Colour temperature at sunrise and sunset",
-          "max_kelvin": "Colour temperature with the sun overhead"
+          "min_kelvin": "Warmest colour temperature",
+          "max_kelvin": "Coolest colour temperature",
+          "curve": "Daylight curve"
         },
         "data_description": {
           "lights": "The zone sets colour on these lamps while they are on; it never switches them on or off.",
-          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on."
+          "lux_sensor": "With a lux sensor the zone also sets brightness: brighter when the room is dark, dimmer when daylight is strong. Pick a sensor the lamps don't shine on.",
+          "min_kelvin": "Used at sunrise and sunset, and in the dark.",
+          "max_kelvin": "Used in the middle of the day.",
+          "curve": "How cool the light gets during the day."
         }
       },
       "lamp": {
@@ -54,18 +62,23 @@
       },
       "calibrate": {
         "title": "Calibrate {lamp}",
-        "description": "A colour lamp without a white channel shows warm white redder than an RGBW lamp, whose white LEDs soften it. A positive offset makes this lamp show a warmer colour temperature as a less red colour, so it matches the other lamps. 0 removes the calibration.",
+        "description": "Make this lamp match the others in the zone. The defaults (0 K, 0 % and 100 %) remove the calibration.",
         "data": {
-          "kelvin_offset": "Colour temperature offset"
+          "kelvin_offset": "Colour temperature offset",
+          "min_brightness": "Lowest brightness",
+          "max_brightness": "Highest brightness"
         },
         "data_description": {
-          "kelvin_offset": "Added to the zone's colour temperature for this lamp only, for example 600 to show 1000 K as 1600 K."
+          "kelvin_offset": "Added to the zone's colour temperature for this lamp only, for example 600 to show 1000 K as 1600 K. Use it when a colour lamp without a white channel looks redder than an RGBW lamp.",
+          "min_brightness": "Raise this when the lamp gets too dark at night. The zone's 0-100 % is spread between the lowest and highest brightness.",
+          "max_brightness": "Lower this when the lamp is too bright next to the others."
         }
       }
     },
     "error": {
-      "kelvin_range": "The sunrise colour temperature must be lower than the one with the sun overhead.",
-      "no_lights": "Choose at least one lamp."
+      "kelvin_range": "The warmest colour temperature must be lower than the coolest.",
+      "no_lights": "Choose at least one lamp.",
+      "brightness_range": "The lowest brightness must be lower than the highest."
     }
   },
   "entity": {
@@ -74,6 +87,7 @@
         "name": "Mode",
         "state": {
           "daylight": "Daylight",
+          "night": "Night",
           "christmas": "Christmas",
           "disco": "Disco",
           "rainbow": "Rainbow",
@@ -107,6 +121,9 @@
       },
       "speed": {
         "name": "Pattern speed"
+      },
+      "night_brightness": {
+        "name": "Night brightness"
       }
     },
     "sensor": {
@@ -115,6 +132,14 @@
       },
       "daylight_brightness": {
         "name": "Daylight brightness"
+      }
+    }
+  },
+  "selector": {
+    "curve": {
+      "options": {
+        "daily": "Every day the same: coolest at noon, in winter too",
+        "sun_height": "Real sun height: warmer in winter, coolest only with the sun overhead"
       }
     }
   }
